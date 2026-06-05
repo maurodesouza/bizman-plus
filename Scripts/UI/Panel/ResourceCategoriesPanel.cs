@@ -1,26 +1,22 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace BizManPlus.UI.Panel
 {
+    /// <summary>
+    /// Resource Categories Panel using CLONED RivalLeaderboardButton
+    /// Uses actual game UI elements instead of recreating them manually
+    /// </summary>
     public static class ResourceCategoriesPanel
     {
         private static GameObject? _panel;
         private static readonly Dictionary<string, GameObject> _categoryButtons = new();
-        private static Sprite? _roundedBoxSprite;
-        private static object? _gameFont;
-        
-        // Colors matching Rivals App style (RivalLeaderboardButton)
-        private static readonly Color ListBg = new Color(0.92f, 0.92f, 0.92f, 1f);               // Normal: light gray (like deselectedBackground)
-        private static readonly Color ListBgSelected = Color.white;                              // Selected: white background
-        private static readonly Color TextNormal = new Color(0.15f, 0.15f, 0.15f, 1f);           // Normal text: dark gray
-        private static readonly Color TextSelected = new Color(0.15f, 0.15f, 0.15f, 1f);        // Selected text: dark gray (same)
-        
-        private static string? _selectedCategory = null;
+        private static MonoBehaviour? _templateButton;
         
         private static readonly string[] Categories = {
             "businesses",
@@ -34,166 +30,153 @@ namespace BizManPlus.UI.Panel
         {
             try
             {
-                // Find game assets
-                FindGameAssets();
+                // Find template button from Rivals app (must be open first)
+                if (!FindTemplateButton())
+                {
+                    logger("[BizMan+] ERROR: Rivals app not open. Cannot create panel.");
+                    logger("[BizMan+] HINT: Open Rivals app first, then click BizMan+");
+                    return;
+                }
 
-                // Create panel as child of parent
+                // Create panel container
                 _panel = new GameObject("ResourceCategories");
                 _panel.transform.SetParent(parent, false);
 
-                // Setup RectTransform - left column, ~25% width
+                // Setup RectTransform - left column, 18% width (narrower)
                 var rectTransform = _panel.AddComponent<RectTransform>();
                 rectTransform.anchorMin = Vector2.zero;
-                rectTransform.anchorMax = new Vector2(0.25f, 1f);
+                rectTransform.anchorMax = new Vector2(0.18f, 1f);
                 rectTransform.pivot = new Vector2(0.5f, 0.5f);
                 rectTransform.offsetMin = new Vector2(20f, 20f);
                 rectTransform.offsetMax = new Vector2(-10f, -20f);
 
-                // NO background image - let FullMenu blur show through (like BizInsights)
-
-                // Create category buttons
-                float startY = -20f;  // Start closer to top
-                float buttonHeight = 90f;  // Taller like Rivals entries
-                float spacing = 8f;   // Tighter spacing like Rivals list
-
+                // Create category buttons by CLONING
+                float startY = -20f;
+                float spacing = 24f;  // Gap between items
+                
                 for (int i = 0; i < Categories.Length; i++)
                 {
                     var category = Categories[i];
-                    var yPos = startY - (i * (buttonHeight + spacing));
-                    CreateCategoryButton(category, yPos, buttonHeight, logger);
+                    var yPos = startY - (i * (120f + spacing));
+                    CreateClonedCategoryButton(category, yPos, logger);
                 }
                 
                 // Select first category by default
                 if (Categories.Length > 0)
                 {
-                    OnCategorySelected(Categories[0]);
+                    OnCategorySelected(Categories[0], logger);
                 }
 
                 _panel.SetActive(false);
-                logger("[BizMan+] Resource categories panel created");
+                logger("[BizMan+] Resource categories panel created (cloned UI)");
             }
             catch (Exception ex)
             {
-                logger($"[BizMan+] Error creating categories panel: {ex.Message}");
+                logger($"[BizMan+] Error creating panel: {ex.Message}");
             }
         }
 
-        private static void FindGameAssets()
+        private static bool FindTemplateButton()
         {
-            // Find rounded box sprite
-            var images = Resources.FindObjectsOfTypeAll<Image>();
-            foreach (var img in images)
-            {
-                if (img.sprite?.name == "white-rounded-box")
-                {
-                    _roundedBoxSprite = img.sprite;
-                    break;
-                }
-            }
-
-            // Find font via reflection
-            var tmpType = Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro")
-                ?? Type.GetType("TMPro.TextMeshProUGUI");
-            
-            if (tmpType != null)
-            {
-                var texts = Resources.FindObjectsOfTypeAll(tmpType);
-                foreach (var text in texts)
-                {
-                    var fontProp = tmpType.GetProperty("font", BindingFlags.Public | BindingFlags.Instance);
-                    var font = fontProp?.GetValue(text);
-                    if (font != null)
-                    {
-                        _gameFont = font;
-                        break;
-                    }
-                }
-            }
+            var allMono = Resources.FindObjectsOfTypeAll<MonoBehaviour>();
+            _templateButton = allMono.FirstOrDefault(m => m?.GetType().Name == "RivalLeaderboardButton");
+            return _templateButton != null;
         }
 
-        private static void CreateCategoryButton(string category, float yPos, float height, Action<string> logger)
+        private static void CreateClonedCategoryButton(string category, float yPos, Action<string> logger)
         {
-            var buttonGO = new GameObject($"Category_{category}");
-            buttonGO.transform.SetParent(_panel!.transform, false);
+            if (_templateButton == null) return;
 
-            // RectTransform - match BusinessCellView anchoring
-            var rect = buttonGO.AddComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.sizeDelta = new Vector2(-32f, height);  // Slight margin on sides
-            rect.anchoredPosition = new Vector2(0f, yPos);
+            // CLONE the template
+            var clone = GameObject.Instantiate(_templateButton.gameObject, _panel!.transform);
+            clone.name = $"Category_{category}";
+            clone.SetActive(true);
 
-            // Background image with rounded box sprite
-            var image = buttonGO.AddComponent<Image>();
-            if (_roundedBoxSprite != null)
+            // Position - stretch horizontally within panel
+            var rect = clone.GetComponent<RectTransform>();
+            if (rect != null)
             {
-                image.sprite = _roundedBoxSprite;
-                image.type = Image.Type.Sliced;
+                rect.anchorMin = new Vector2(0f, 1f);
+                rect.anchorMax = new Vector2(1f, 1f);
+                rect.pivot = new Vector2(0.5f, 1f);
+                // 25px margin left/right
+                rect.offsetMin = new Vector2(25f, yPos - 120f);
+                rect.offsetMax = new Vector2(-25f, yPos);
             }
-            image.color = ListBg;  // Initial color
 
-            // Button component
-            var button = buttonGO.AddComponent<UnityEngine.UI.Button>();
-            button.onClick.AddListener(() => OnCategorySelected(category));
+            // Get the RivalLeaderboardButton component
+            var rlbComponent = clone.GetComponents<MonoBehaviour>()
+                .FirstOrDefault(m => m?.GetType().Name == "RivalLeaderboardButton");
 
-            // No hover effect - Rivals style doesn't use hover outline
-
-            // Text container
-            var textGO = new GameObject("Text");
-            textGO.transform.SetParent(buttonGO.transform, false);
-
-            var textRect = textGO.AddComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = new Vector2(32f, 16f);  // Padding: X=32, Y=16 (more vertical)
-            textRect.offsetMax = new Vector2(-32f, -16f);
-
-            // Add TMP_Text via reflection
-            var tmpType = Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro")
-                ?? Type.GetType("TMPro.TextMeshProUGUI");
-
-            if (tmpType != null)
+            if (rlbComponent != null)
             {
-                var tmpText = textGO.AddComponent(tmpType);
-
-                // Store reference for color changes
-                buttonGO.name = $"Category_{category}";  // Ensure name is set for lookup
+                // REMOVE original Rivals click handler
+                var buttonField = rlbComponent.GetType().GetField("button",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                var button = buttonField?.GetValue(rlbComponent) as UnityEngine.UI.Button;
                 
-                // Set font
-                if (_gameFont != null)
+                if (button != null)
                 {
-                    var fontProp = tmpType.GetProperty("font", BindingFlags.Public | BindingFlags.Instance);
-                    fontProp?.SetValue(tmpText, _gameFont);
+                    button.onClick.RemoveAllListeners();
+                    button.onClick.AddListener(() => OnCategorySelected(category, logger));
                 }
 
-                // Set text with localization-style formatting
-                var textProp = tmpType.GetProperty("text", BindingFlags.Public | BindingFlags.Instance);
-                textProp?.SetValue(tmpText, GetLocalizedCategoryName(category));
-
-                // Set font size - larger like Rivals (32px)
-                var fontSizeProp = tmpType.GetProperty("fontSize", BindingFlags.Public | BindingFlags.Instance);
-                fontSizeProp?.SetValue(tmpText, 32f);
-
-                // Set initial text color
-                var colorProp = tmpType.GetProperty("color", BindingFlags.Public | BindingFlags.Instance);
-                colorProp?.SetValue(tmpText, TextNormal);
-
-                // Set alignment (left like BusinessCellView)
-                var alignmentProp = tmpType.GetProperty("alignment", BindingFlags.Public | BindingFlags.Instance);
-                if (alignmentProp != null)
+                // SET TEXT
+                var nameTextField = rlbComponent.GetType().GetField("nameText",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                var nameText = nameTextField?.GetValue(rlbComponent);
+                
+                if (nameText != null)
                 {
-                    var leftValue = Enum.Parse(alignmentProp.PropertyType, "Left");
-                    alignmentProp.SetValue(tmpText, leftValue);
+                    var tmpType = nameText.GetType();
+                    var textProp = tmpType.GetProperty("text", BindingFlags.Public | BindingFlags.Instance);
+                    textProp?.SetValue(nameText, GetLocalizedCategoryName(category));
                 }
+
+                // HIDE rank text
+                var rankTextField = rlbComponent.GetType().GetField("rankText",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                var rankText = rankTextField?.GetValue(rlbComponent);
+                if (rankText != null)
+                {
+                    var gameObjectProp = rankText.GetType().GetProperty("gameObject");
+                    var rankGO = gameObjectProp?.GetValue(rankText) as GameObject;
+                    rankGO?.SetActive(false);
+                }
+
+                // HIDE stats text
+                var statsTextField = rlbComponent.GetType().GetField("statsText",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                var statsText = statsTextField?.GetValue(rlbComponent);
+                if (statsText != null)
+                {
+                    var gameObjectProp = statsText.GetType().GetProperty("gameObject");
+                    var statsGO = gameObjectProp?.GetValue(statsText) as GameObject;
+                    statsGO?.SetActive(false);
+                }
+
+                // HIDE icons
+                var activeRivalryField = rlbComponent.GetType().GetField("activeRivalryIcon",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                var activeRivalry = activeRivalryField?.GetValue(rlbComponent) as Image;
+                if (activeRivalry != null)
+                    activeRivalry.gameObject.SetActive(false);
+
+                var defeatedField = rlbComponent.GetType().GetField("defeatedIcon",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                var defeated = defeatedField?.GetValue(rlbComponent) as Image;
+                if (defeated != null)
+                    defeated.gameObject.SetActive(false);
+
+                // Set initial visual state (deselected)
+                SetVisualState(rlbComponent, false);
             }
 
-            _categoryButtons[category] = buttonGO;
+            _categoryButtons[category] = clone;
         }
-        
+
         private static string GetLocalizedCategoryName(string category)
         {
-            // Return display names for categories
             return category switch
             {
                 "businesses" => "Empresas",
@@ -204,57 +187,88 @@ namespace BizManPlus.UI.Panel
                 _ => category
             };
         }
-        
 
-        private static void OnCategorySelected(string category)
+        private static string? _selectedCategory = null;
+
+        private static void OnCategorySelected(string category, Action<string> logger)
         {
             _selectedCategory = category;
+            logger($"[BizMan+] Category selected: {category}");
             
-            // Update visual selection - match BaTableCellView.VisualizeSelected() pattern
             foreach (var kvp in _categoryButtons)
             {
-                bool isSelected = kvp.Key == category;
+                var isSelected = kvp.Key == category;
                 var buttonGO = kvp.Value;
-                
-                // Update background color - Rivals style (white when selected, gray when not)
-                var img = buttonGO.GetComponent<Image>();
-                if (img != null)
+
+                var rlb = buttonGO.GetComponents<MonoBehaviour>()
+                    .FirstOrDefault(m => m?.GetType().Name == "RivalLeaderboardButton");
+
+                if (rlb != null)
                 {
-                    img.color = isSelected ? ListBgSelected : ListBg;
-                }
-                
-                // Text stays dark in both states (Rivals style)
-                var textTransform = buttonGO.transform.Find("Text");
-                if (textTransform != null)
-                {
-                    var tmpText = textTransform.GetComponent(
-                        Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro")
-                        ?? Type.GetType("TMPro.TextMeshProUGUI"));
-                    
-                    if (tmpText != null)
-                    {
-                        var colorProp = tmpText.GetType().GetProperty("color", 
-                            BindingFlags.Public | BindingFlags.Instance);
-                        colorProp?.SetValue(tmpText, TextNormal);  // Always dark
-                    }
+                    SetVisualState(rlb, isSelected);
                 }
             }
+        }
+
+        /// <summary>
+        /// Manually sets the visual state (background sprite and text color)
+        /// without calling Select/Deselect methods which depend on 'data' field.
+        /// </summary>
+        private static void SetVisualState(MonoBehaviour rlb, bool isSelected)
+        {
+            try
+            {
+                var rlbType = rlb.GetType();
+                
+                // Set background sprite
+                var bgField = rlbType.GetField("backgroundImage",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                var bgImage = bgField?.GetValue(rlb) as Image;
+                
+                if (bgImage != null)
+                {
+                    var spriteField = isSelected 
+                        ? rlbType.GetField("selectedBackground", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                        : rlbType.GetField("deselectedBackground", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    
+                    var sprite = spriteField?.GetValue(rlb) as Sprite;
+                    if (sprite != null)
+                    {
+                        bgImage.sprite = sprite;
+                        bgImage.type = Image.Type.Sliced;
+                    }
+                }
+
+                // Set text color
+                var nameTextField = rlbType.GetField("nameText",
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                var nameText = nameTextField?.GetValue(rlb);
+                
+                if (nameText != null)
+                {
+                    var colorField = isSelected
+                        ? rlbType.GetField("selectedTextColor", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                        : rlbType.GetField("deselectedTextColor", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    
+                    var color = (Color)(colorField?.GetValue(rlb) ?? Color.white);
+                    
+                    var colorProp = nameText.GetType().GetProperty("color", BindingFlags.Public | BindingFlags.Instance);
+                    colorProp?.SetValue(nameText, color);
+                }
+            }
+            catch { /* Ignore reflection errors */ }
         }
 
         public static void Show()
         {
             if (_panel != null)
-            {
                 _panel.SetActive(true);
-            }
         }
 
         public static void Hide()
         {
             if (_panel != null)
-            {
                 _panel.SetActive(false);
-            }
         }
 
         public static void Destroy()
@@ -265,6 +279,7 @@ namespace BizManPlus.UI.Panel
                 _panel = null;
             }
             _categoryButtons.Clear();
+            _templateButton = null;
         }
     }
 }

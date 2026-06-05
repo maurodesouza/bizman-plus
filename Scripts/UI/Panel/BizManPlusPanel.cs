@@ -35,7 +35,7 @@ namespace BizManPlus.UI.Panel
 
                 // NO background - let FullMenu blur show through (transparent like other apps)
 
-                // Create resource categories panel as child
+                // Create resource categories panel as child (cloned from Rivals)
                 ResourceCategoriesPanel.Create(_panel.transform, logger);
 
                 _panel.SetActive(false);
@@ -90,6 +90,11 @@ namespace BizManPlus.UI.Panel
                 GameObject.Destroy(_panel);
                 _panel = null;
             }
+        }
+
+        public static GameObject? GetPanel()
+        {
+            return _panel;
         }
     }
 }
