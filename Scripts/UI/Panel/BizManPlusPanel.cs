@@ -22,6 +22,7 @@ namespace BizManPlus.UI.Panel
                     return;
                 }
 
+                // Create main panel container
                 _panel = new GameObject("BizManPlusPanel");
                 _panel.transform.SetParent(appsContainer.transform, false);
 
@@ -32,44 +33,10 @@ namespace BizManPlus.UI.Panel
                 rectTransform.offsetMin = Vector2.zero;
                 rectTransform.offsetMax = Vector2.zero;
 
-                // Add background image
-                var image = _panel.AddComponent<Image>();
-                image.color = new Color(0.1f, 0.1f, 0.1f, 1f);
+                // NO background - let FullMenu blur show through (transparent like other apps)
 
-                // Create text child
-                var textGO = new GameObject("Text");
-                textGO.transform.SetParent(_panel.transform, false);
-
-                var textRect = textGO.AddComponent<RectTransform>();
-                textRect.anchorMin = new Vector2(0.5f, 0.5f);
-                textRect.anchorMax = new Vector2(0.5f, 0.5f);
-                textRect.sizeDelta = new Vector2(400f, 100f);
-                textRect.anchoredPosition = Vector2.zero;
-
-                // Add TMP_Text via reflection
-                var tmpType = Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro")
-                    ?? Type.GetType("TMPro.TextMeshProUGUI");
-
-                if (tmpType != null)
-                {
-                    var tmpText = textGO.AddComponent(tmpType);
-
-                    var textProp = tmpType.GetProperty("text", BindingFlags.Public | BindingFlags.Instance);
-                    textProp?.SetValue(tmpText, "BizMan+");
-
-                    var fontSizeProp = tmpType.GetProperty("fontSize", BindingFlags.Public | BindingFlags.Instance);
-                    fontSizeProp?.SetValue(tmpText, 48f);
-
-                    var alignmentProp = tmpType.GetProperty("alignment", BindingFlags.Public | BindingFlags.Instance);
-                    if (alignmentProp != null)
-                    {
-                        var centerValue = Enum.Parse(alignmentProp.PropertyType, "Center");
-                        alignmentProp.SetValue(tmpText, centerValue);
-                    }
-
-                    var colorProp = tmpType.GetProperty("color", BindingFlags.Public | BindingFlags.Instance);
-                    colorProp?.SetValue(tmpText, Color.white);
-                }
+                // Create resource categories panel as child
+                ResourceCategoriesPanel.Create(_panel.transform, logger);
 
                 _panel.SetActive(false);
                 logger("[BizMan+] Panel created successfully");
@@ -102,11 +69,22 @@ namespace BizManPlus.UI.Panel
             }
 
             _panel.SetActive(true);
+            ResourceCategoriesPanel.Show();
             logger("[BizMan+] Panel displayed");
+        }
+
+        public static void Hide()
+        {
+            if (_panel != null)
+            {
+                _panel.SetActive(false);
+                ResourceCategoriesPanel.Hide();
+            }
         }
 
         public static void Destroy()
         {
+            ResourceCategoriesPanel.Destroy();
             if (_panel != null)
             {
                 GameObject.Destroy(_panel);
