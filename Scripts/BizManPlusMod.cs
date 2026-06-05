@@ -18,6 +18,7 @@ public class BizManPlusMod : IModBigAmbitions
 {
     private ModContext? _context;
     private static GameObject? _bizHubButton;
+    private static GameObject? _bizManPlusPanel;
 
     public string[] RelativeAssetBundlePaths => Array.Empty<string>();
 
@@ -35,6 +36,11 @@ public class BizManPlusMod : IModBigAmbitions
         {
             GameObject.Destroy(_bizHubButton);
             _bizHubButton = null;
+        }
+        if (_bizManPlusPanel != null)
+        {
+            GameObject.Destroy(_bizManPlusPanel);
+            _bizManPlusPanel = null;
         }
         return Task.CompletedTask;
     }
@@ -85,6 +91,9 @@ public class BizManPlusMod : IModBigAmbitions
 
             _bizHubButton = newButton;
             _context?.Logger.Info("[BizMan+] BizManPlus button created successfully");
+
+            // Create the panel
+            CreateBizManPlusPanel(fullMenu);
         }
         catch (Exception ex)
         {
@@ -195,7 +204,133 @@ public class BizManPlusMod : IModBigAmbitions
 
     private void OnBizHubButtonClicked()
     {
-        _context?.Logger.Info("[BizMan+] Button clicked - panel not yet implemented");
+        try
+        {
+            var fullMenu = InstanceBehavior<UIs>.Instance?.fullMenu;
+            if (fullMenu == null)
+            {
+                _context?.Logger.Error("[BizMan+] Failed to find FullMenu");
+                return;
+            }
+
+            // Get appsContainer via reflection (it's public but we access it safely)
+            var appsContainer = fullMenu.appsContainer;
+            if (appsContainer == null)
+            {
+                _context?.Logger.Error("[BizMan+] Failed to find appsContainer");
+                return;
+            }
+
+            // Hide all app panels
+            foreach (Transform child in appsContainer.transform)
+            {
+                child.gameObject.SetActive(false);
+            }
+
+            // Show BizManPlus panel
+            if (_bizManPlusPanel != null)
+            {
+                _bizManPlusPanel.SetActive(true);
+                _context?.Logger.Info("[BizMan+] Panel displayed");
+            }
+            else
+            {
+                _context?.Logger.Error("[BizMan+] Panel not found");
+            }
+        }
+        catch (Exception ex)
+        {
+            _context?.Logger.Error($"[BizMan+] Error showing panel: {ex.Message}");
+        }
+    }
+
+    private void CreateBizManPlusPanel(FullMenu fullMenu)
+    {
+        try
+        {
+            var appsContainer = fullMenu.appsContainer;
+            if (appsContainer == null)
+            {
+                _context?.Logger.Error("[BizMan+] Failed to find appsContainer for panel");
+                return;
+            }
+
+            // Create panel GameObject
+            _bizManPlusPanel = new GameObject("BizManPlusPanel");
+            _bizManPlusPanel.transform.SetParent(appsContainer.transform, false);
+
+            // Setup RectTransform (stretch to fill)
+            var rectTransform = _bizManPlusPanel.AddComponent<RectTransform>();
+            rectTransform.anchorMin = Vector2.zero;
+            rectTransform.anchorMax = Vector2.one;
+            rectTransform.offsetMin = Vector2.zero;
+            rectTransform.offsetMax = Vector2.zero;
+
+            // Add background image
+            var image = _bizManPlusPanel.AddComponent<Image>();
+            image.color = new Color(0.1f, 0.1f, 0.1f, 1f);
+
+            // Create text child
+            var textGO = new GameObject("Text");
+            textGO.transform.SetParent(_bizManPlusPanel.transform, false);
+
+            var textRect = textGO.AddComponent<RectTransform>();
+            textRect.anchorMin = new Vector2(0.5f, 0.5f);
+            textRect.anchorMax = new Vector2(0.5f, 0.5f);
+            textRect.sizeDelta = new Vector2(400f, 100f);
+            textRect.anchoredPosition = Vector2.zero;
+
+            // Add TMP_Text via reflection (to avoid direct TMPro dependency)
+            var tmpType = Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro");
+            if (tmpType == null)
+            {
+                tmpType = Type.GetType("TMPro.TextMeshProUGUI");
+            }
+
+            if (tmpType != null)
+            {
+                var tmpText = textGO.AddComponent(tmpType);
+
+                // Set text via reflection
+                var textProp = tmpType.GetProperty("text", BindingFlags.Public | BindingFlags.Instance);
+                if (textProp != null)
+                {
+                    textProp.SetValue(tmpText, "BizMan+");
+                }
+
+                // Set font size
+                var fontSizeProp = tmpType.GetProperty("fontSize", BindingFlags.Public | BindingFlags.Instance);
+                if (fontSizeProp != null)
+                {
+                    fontSizeProp.SetValue(tmpText, 48f);
+                }
+
+                // Set alignment to center
+                var alignmentProp = tmpType.GetProperty("alignment", BindingFlags.Public | BindingFlags.Instance);
+                if (alignmentProp != null)
+                {
+                    var alignmentType = alignmentProp.PropertyType;
+                    var centerValue = Enum.Parse(alignmentType, "Center");
+                    alignmentProp.SetValue(tmpText, centerValue);
+                }
+
+                // Set color
+                var colorProp = tmpType.GetProperty("color", BindingFlags.Public | BindingFlags.Instance);
+                if (colorProp != null)
+                {
+                    colorProp.SetValue(tmpText, Color.white);
+                }
+            }
+
+            // Start hidden
+            _bizManPlusPanel.SetActive(false);
+
+            _context?.Logger.Info("[BizMan+] Panel created successfully");
+        }
+        catch (Exception ex)
+        {
+            _context?.Logger.Error($"[BizMan+] Error creating panel: {ex.Message}");
+        }
     }
 }
 
