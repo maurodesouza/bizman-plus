@@ -195,6 +195,7 @@ namespace BizManPlus.UI.Panel
             _selectedCategory = category;
             logger($"[BizMan+] Category selected: {category}");
             
+            // Update category button visuals
             foreach (var kvp in _categoryButtons)
             {
                 var isSelected = kvp.Key == category;
@@ -208,6 +209,9 @@ namespace BizManPlus.UI.Panel
                     SetVisualState(rlb, isSelected);
                 }
             }
+            
+            // Update content panel data
+            ContentPanel.LoadCategoryData(category, logger);
         }
 
         /// <summary>
@@ -280,6 +284,8 @@ namespace BizManPlus.UI.Panel
             }
             _categoryButtons.Clear();
             _templateButton = null;
+            
+            ContentPanel.Destroy();
         }
     }
 }

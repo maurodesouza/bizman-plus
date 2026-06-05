@@ -37,6 +37,9 @@ namespace BizManPlus.UI.Panel
 
                 // Create resource categories panel as child (cloned from Rivals)
                 ResourceCategoriesPanel.Create(_panel.transform, logger);
+                
+                // Create content panel for right side (cloned from BizMan table)
+                ContentPanel.Create(_panel.transform, logger);
 
                 _panel.SetActive(false);
                 logger("[BizMan+] Panel created successfully");
@@ -70,6 +73,7 @@ namespace BizManPlus.UI.Panel
 
             _panel.SetActive(true);
             ResourceCategoriesPanel.Show();
+            ContentPanel.Show();
             logger("[BizMan+] Panel displayed");
         }
 
@@ -79,12 +83,14 @@ namespace BizManPlus.UI.Panel
             {
                 _panel.SetActive(false);
                 ResourceCategoriesPanel.Hide();
+                ContentPanel.Hide();
             }
         }
 
         public static void Destroy()
         {
             ResourceCategoriesPanel.Destroy();
+            ContentPanel.Destroy();
             if (_panel != null)
             {
                 GameObject.Destroy(_panel);
