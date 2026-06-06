@@ -6,6 +6,7 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
 using BizManPlus.UI.Components;
+using BizManPlus.Data;
 
 namespace BizManPlus.UI.Panel
 {
@@ -81,9 +82,35 @@ namespace BizManPlus.UI.Panel
         private static List<SimpleTableRowData> CreateSimpleTableData(string category, Action<string> logger)
         {
             var result = new List<SimpleTableRowData>();
-            var random = new System.Random();
             
-            // Generate fake data based on category
+            // Para empresas, usar dados reais do jogo
+            if (category == "businesses")
+            {
+                // Coletar dados reais
+                BusinessDataCollector.Collect(logger);
+                
+                logger($"[BizMan+] Loading {BusinessDataCollector.Businesses.Count} businesses");
+                
+                foreach (var business in BusinessDataCollector.Businesses)
+                {
+                    var row = new SimpleTableRowData
+                    {
+                        Id = business.Id,
+                        Name = business.DisplayName != "-" ? business.DisplayName : business.BusinessName,
+                        Type = business.BusinessType != "-" ? business.BusinessType : business.BusinessName,
+                        Status = business.Status != "-" ? business.Status : "Unknown",
+                        Value1 = business.OverallSatisfaction > 0 ? $"{business.OverallSatisfaction * 100:N0}%" : "-",
+                        Value2 = business.Revenue > 0 ? $"${business.Revenue:N0}" : "-",
+                        Value3 = business.Address
+                    };
+                    result.Add(row);
+                }
+                
+                return result;
+            }
+            
+            // Outras categorias ainda usam dados fake (por enquanto)
+            var random = new System.Random();
             for (int i = 1; i <= 10; i++)
             {
                 var row = new SimpleTableRowData
@@ -94,13 +121,6 @@ namespace BizManPlus.UI.Panel
                 
                 switch (category)
                 {
-                    case "businesses":
-                        var businessNames = new[] { "Café Central", "Loja Fashion", "Padaria Doce", "Restaurante Bom", "Tech Store", "Livraria Cultura", "Barbearia Vintage", "Papelaria Colors" };
-                        row.Name = $"{businessNames[i % businessNames.Length]} {i}";
-                        row.Type = "businesses";
-                        row.Value1 = $"${random.Next(500, 5000)}";
-                        row.Value2 = $"{random.Next(50, 100)}%";
-                        break;
                     case "warehouses":
                         row.Name = $"Armazém {i}";
                         row.Type = "warehouse";
